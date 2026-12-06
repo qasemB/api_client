@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API Client</title>
+<style>
+  :root {
+    --bg: #f3f5f7; --surface: #ffffff; --text: #1d2733; --muted: #66727f;
+    --line: #d9dfe5; --accent: #1f6feb; --ok: #1a7f37; --warn: #b26a00; --err: #c62828;
+    --code-bg: #0f1720; --code-text: #d6e2ee;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12171d; --surface: #1a212a; --text: #e6edf3; --muted: #8b98a5;
+      --line: #2b3541; --accent: #4c8dff; --ok: #3fb950; --warn: #e3a008; --err: #f47067;
+      --code-bg: #0b1016; --code-text: #d6e2ee;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: Tahoma, "Segoe UI", system-ui, sans-serif; line-height: 1.6; }
+  main { max-width: 900px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.25rem; margin: 0 0 16px; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .bar { display: flex; gap: 8px; direction: ltr; }
+  select, input, textarea, button { font: inherit; color: inherit; }
+  select, input[type=text], textarea {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+  select { font-weight: 700; min-width: 110px; }
+  input[type=text] { flex: 1; min-width: 0; direction: ltr; }
+  button.send { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 8px 22px; font-weight: 700; cursor: pointer; }
+  button.send:disabled { opacity: .6; cursor: wait; }
+  button.small { background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  label.field { display: block; font-weight: 700; margin: 16px 0 6px; }
+  textarea { width: 100%; min-height: 150px; direction: ltr; text-align: left;
+    font-family: Consolas, "Courier New", monospace; font-size: .9rem; resize: vertical; }
+  .headers { direction: ltr; display: grid; gap: 6px; }
+  .hrow { display: flex; gap: 6px; }
+  .hrow input { flex: 1; }
+  .meta { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; margin-bottom: 12px; }
+  .badge { font-weight: 700; padding: 2px 12px; border-radius: 999px; border: 1px solid currentColor; direction: ltr; }
+  .s2 { color: var(--ok); } .s3 { color: var(--warn); } .s4, .s5, .serr { color: var(--err); }
+  pre { margin: 0; background: var(--code-bg); color: var(--code-text); border-radius: 6px; padding: 12px;
+    direction: ltr; text-align: left; overflow: auto; max-height: 460px;
+    font-family: Consolas, "Courier New", monospace; font-size: .85rem; white-space: pre-wrap; word-break: break-word; }
+  .muted { color: var(--muted); }
+  .hint { font-size: .85rem; color: var(--muted); margin-top: 8px; }
+  .row-head { display: flex; justify-content: space-between; align-items: center; margin: 16px 0 6px; }
+  .row-head label { font-weight: 700; }
+  .saved-item { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); direction: ltr; }
+  .saved-item:last-child { border-bottom: 0; }
+  .saved-item .load { flex: 1; min-width: 0; text-align: left; background: transparent; border: 0; cursor: pointer; padding: 4px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .saved-item .m { font-weight: 700; min-width: 64px; color: var(--accent); }
+  .saved-empty { color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>کلاینت API</h1>
+
+  <section class="panel">
+    <div class="bar">
+      <select id="method" aria-label="متد">
+        <option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option>
+      </select>
+      <input type="text" id="url" placeholder="https://jsonplaceholder.typicode.com/posts/1" aria-label="آدرس">
+      <button class="send" id="send">ارسال</button>
+    </div>
+
+    <div class="row-head">
+      <label>هدرها</label>
+      <button class="small" id="addHeader" type="button">افزودن هدر</button>
+    </div>
+    <div class="headers" id="headers"></div>
+
+    <div class="row-head">
+      <label for="body">Body (JSON)</label>
+      <span>
+        <button class="small" id="clearBody" type="button">خالی کردن body</button>
+        <button class="small" id="format" type="button">مرتب‌سازی JSON</button>
+      </span>
+    </div>
+    <textarea id="body" spellcheck="false" placeholder='{"title": "hello", "userId": 1}'></textarea>
+    <div class="hint" id="bodyHint">برای GET، body ارسال نمی‌شود.</div>
+
+    <div class="bar" style="margin-top:16px">
+      <input type="text" id="reqName" style="direction:rtl" placeholder="نام درخواست (اختیاری)" aria-label="نام درخواست">
+      <button class="small" id="save" type="button">ذخیره</button>
+      <button class="small" id="clearForm" type="button">پاکسازی فرم</button>
+    </div>
+    <div class="hint" id="saveMsg" aria-live="polite"></div>
+  </section>
+
+  <section class="panel">
+    <label class="field" style="margin-top:0">درخواست‌های ذخیره‌شده</label>
+    <div id="saved"></div>
+  </section>
+
+  <section class="panel" aria-live="polite">
+    <div class="meta">
+      <span>Status: <span class="badge muted" id="status">—</span></span>
+      <span>زمان: <span id="time" class="muted" dir="ltr">—</span></span>
+      <span>حجم: <span id="size" class="muted" dir="ltr">—</span></span>
+    </div>
+    <label class="field" style="margin-top:0">Response data</label>
+    <pre id="out">هنوز درخواستی ارسال نشده.</pre>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const methodEl = $('method'), urlEl = $('url'), bodyEl = $('body');
+
+function addHeaderRow(k = '', v = '') {
+  const row = document.createElement('div');
+  row.className = 'hrow';
+  row.innerHTML = '<input type="text" placeholder="Key" value=""><input type="text" placeholder="Value" value=""><button class="small" type="button" aria-label="حذف">✕</button>';
+  const [ki, vi, del] = row.children;
+  ki.value = k; vi.value = v;
+  del.onclick = () => row.remove();
+  $('headers').appendChild(row);
+}
+addHeaderRow('Content-Type', 'application/json');
+$('addHeader').onclick = () => addHeaderRow();
+
+methodEl.onchange = () => {
+  const noBody = methodEl.value === 'GET';
+  bodyEl.disabled = noBody;
+  $('bodyHint').textContent = noBody ? 'برای GET، body ارسال نمی‌شود.' : 'JSON معتبر وارد کن.';
+};
+methodEl.onchange();
+
+$('format').onclick = () => {
+  try { bodyEl.value = JSON.stringify(JSON.parse(bodyEl.value), null, 2); }
+  catch (e) { $('bodyHint').textContent = 'JSON نامعتبر است: ' + e.message; }
+};
+
+function setStatus(text, cls) {
+  const s = $('status');
+  s.textContent = text;
+  s.className = 'badge ' + cls;
+}
+
+async function send() {
+  const url = urlEl.value.trim();
+  if (!url) { urlEl.focus(); return; }
+  const method = methodEl.value;
+  const headers = {};
+  document.querySelectorAll('#headers .hrow').forEach(r => {
+    const k = r.children[0].value.trim();
+    if (k) headers[k] = r.children[1].value;
+  });
+  const opts = { method, headers };
+  if (method !== 'GET' && bodyEl.value.trim()) {
+    try { JSON.parse(bodyEl.value); }
+    catch (e) { setStatus('خطا', 'serr'); $('out').textContent = 'Body یک JSON معتبر نیست:\n' + e.message; return; }
+    opts.body = bodyEl.value;
+  }
+
+  const btn = $('send');
+  btn.disabled = true; btn.textContent = 'در حال ارسال…';
+  setStatus('…', 'muted'); $('time').textContent = '—'; $('size').textContent = '—';
+  const t0 = performance.now();
+  try {
+    const res = await fetch(url, opts);
+    const text = await res.text();
+    const ms = Math.round(performance.now() - t0);
+    let shown = text;
+    try { shown = JSON.stringify(JSON.parse(text), null, 2); } catch {}
+    setStatus(res.status + ' ' + res.statusText, 's' + String(res.status)[0]);
+    $('time').textContent = ms + ' ms';
+    $('size').textContent = new Blob([text]).size + ' B';
+    $('out').textContent = shown || '(بدنه خالی)';
+  } catch (e) {
+    setStatus('خطا', 'serr');
+    $('out').textContent = 'درخواست ناموفق بود: ' + e.message +
+      '\n\nمعمولاً دلیلش CORS است (سرور اجازهٔ درخواست از مرورگر را نداده)، یا آدرس/شبکه مشکل دارد.';
+  } finally {
+    btn.disabled = false; btn.textContent = 'ارسال';
+  }
+}
+$('send').onclick = send;
+urlEl.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+
+// ---------- ذخیره‌سازی در localStorage ----------
+const KEY_LIST = 'apiclient:saved', KEY_LAST = 'apiclient:last';
+
+function store(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); return true; } catch { return false; }
+}
+function load(key, fallback) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; }
+}
+
+function getState() {
+  const headers = [];
+  document.querySelectorAll('#headers .hrow').forEach(r => {
+    if (r.children[0].value.trim() || r.children[1].value) headers.push([r.children[0].value, r.children[1].value]);
+  });
+  return { name: $('reqName').value.trim(), method: methodEl.value, url: urlEl.value.trim(), headers, body: bodyEl.value };
+}
+
+function setState(st) {
+  methodEl.value = st.method || 'GET';
+  methodEl.onchange();
+  urlEl.value = st.url || '';
+  bodyEl.value = st.body || '';
+  $('reqName').value = st.name || '';
+  $('headers').innerHTML = '';
+  (st.headers && st.headers.length ? st.headers : [['', '']]).forEach(([k, v]) => addHeaderRow(k, v));
+}
+
+function renderSaved() {
+  const list = load(KEY_LIST, []);
+  const box = $('saved');
+  box.innerHTML = '';
+  if (!list.length) {
+    box.innerHTML = '<div class="saved-empty">هنوز درخواستی ذخیره نشده.</div>';
+    return;
+  }
+  list.forEach((item, i) => {
+    const row = document.createElement('div');
+    row.className = 'saved-item';
+    const m = document.createElement('span'); m.className = 'm'; m.textContent = item.method;
+    const b = document.createElement('button'); b.className = 'load'; b.type = 'button';
+    b.textContent = (item.name || item.url) + (item.name ? '  —  ' + item.url : '');
+    b.onclick = () => { setState(item); store(KEY_LAST, item); $('saveMsg').textContent = 'درخواست بارگذاری شد.'; };
+    const d = document.createElement('button'); d.className = 'small'; d.type = 'button'; d.textContent = '✕';
+    d.setAttribute('aria-label', 'حذف');
+    d.onclick = () => { const l = load(KEY_LIST, []); l.splice(i, 1); store(KEY_LIST, l); renderSaved(); };
+    row.append(m, b, d);
+    box.appendChild(row);
+  });
+}
+
+$('save').onclick = () => {
+  const st = getState();
+  if (!st.url) { urlEl.focus(); $('saveMsg').textContent = 'اول آدرس (URL) را وارد کن.'; return; }
+  if (!st.name) st.name = st.method + ' ' + st.url;
+  const list = load(KEY_LIST, []);
+  const idx = list.findIndex(x => x.name === st.name);
+  if (idx >= 0) list[idx] = st; else list.unshift(st);
+  const ok = store(KEY_LIST, list) && store(KEY_LAST, st);
+  $('reqName').value = st.name;
+  $('saveMsg').textContent = ok ? (idx >= 0 ? 'درخواست به‌روزرسانی شد.' : 'درخواست ذخیره شد.') : 'ذخیره ممکن نیست (localStorage در این مرورگر در دسترس نیست).';
+  renderSaved();
+};
+
+// بازگردانی آخرین درخواست ذخیره‌شده هنگام باز شدن صفحه
+const last = load(KEY_LAST, null);
+if (last) setState(last);
+renderSaved();
+
+// ---------- پاکسازی ----------
+$('clearBody').onclick = () => {
+  bodyEl.value = '';
+  $('bodyHint').textContent = methodEl.value === 'GET' ? 'برای GET، body ارسال نمی‌شود.' : 'JSON معتبر وارد کن.';
+  bodyEl.focus();
+};
+
+$('clearForm').onclick = () => {
+  setState({ method: 'GET', url: '', headers: [['Content-Type', 'application/json']], body: '', name: '' });
+  setStatus('—', 'muted');
+  $('time').textContent = '—';
+  $('size').textContent = '—';
+  $('out').textContent = 'هنوز درخواستی ارسال نشده.';
+  $('saveMsg').textContent = 'فرم پاک شد. درخواست‌های ذخیره‌شده دست‌نخورده ماندند.';
+  urlEl.focus();
+};
+</script>
+</body>
+</html>
